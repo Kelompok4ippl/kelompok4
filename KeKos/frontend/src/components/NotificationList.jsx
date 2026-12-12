@@ -15,7 +15,7 @@ export default function NotificationList({ items, loading, error }) {
   if (error) return <p className="p-4 text-xs text-bad">{error}</p>;
   if (!items?.length) return <p className="p-6 text-center text-sm text-steel-muted">Belum ada notifikasi.</p>;
   return (
-    <ul className="flex max-h-[420px] flex-col overflow-y-auto">
+    <ul className="flex max-h-[min(420px,calc(100dvh-150px))] flex-col overflow-y-auto">
       {items.map((n) => {
         const tone = TONE[n.type] || TONE.info;
         return (

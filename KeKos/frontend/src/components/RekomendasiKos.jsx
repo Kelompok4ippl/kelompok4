@@ -17,7 +17,8 @@ export default function RekomendasiKos() {
     navigator.geolocation?.getCurrentPosition(
       (pos) => setLokasi({ status: "ok", lat: pos.coords.latitude, lng: pos.coords.longitude }),
       (err) => setLokasi({ status: err.code === err.PERMISSION_DENIED ? "ditolak" : "gpsMati" }),
-      { timeout: 10000, maximumAge: 300000 }
+      // enableHighAccuracy: pakai GPS asli, bukan perkiraan Wi-Fi/IP; posisi cache maks 1 menit
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
   }, []);
   useEffect(cariLokasi, [cariLokasi]);

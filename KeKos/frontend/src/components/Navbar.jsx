@@ -112,7 +112,8 @@ export default function Navbar({ notifOpenInitially = false, overlay = false }) 
                   <div
                     role="dialog"
                     aria-label="Notifikasi"
-                    className="absolute right-0 top-[52px] w-[min(380px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-steel-line bg-white shadow-[0_20px_50px_-20px_rgba(29,58,92,.45)]"
+                    // Mobile: lonceng tidak di pojok kanan (ada tombol Keluar), jadi panel dipasang ke lebar layar, bukan ke lonceng
+                    className="fixed inset-x-4 top-[72px] overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-[52px] sm:w-[380px] rounded-2xl border border-steel-line bg-white shadow-[0_20px_50px_-20px_rgba(29,58,92,.45)]"
                   >
                     <div className="flex items-center gap-2 border-b border-[#edf1f5] px-4 py-3">
                       <p className="font-semibold text-steel-ink">Notifikasi</p>

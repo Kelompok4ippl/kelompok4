@@ -77,8 +77,12 @@ function bacaKos(body) {
     alamat: String(body.alamat || "").trim(),
     deskripsi: String(body.deskripsi || "").trim() || null,
     fasilitas: fasilitasDari(body.fasilitas),
+    lat: angka(body.lat),
+    lng: angka(body.lng),
   };
   if (!data.nama || !data.alamat) return { error: "Nama kos dan alamat wajib diisi" };
+  // Koordinat dipakai untuk jarak, pin peta, dan rekomendasi (NaN ikut gagal di sini)
+  if (!(Math.abs(data.lat) <= 90 && Math.abs(data.lng) <= 180)) return { error: "Tandai lokasi kos di peta" };
   if (!JENIS.includes(data.jenis)) return { error: "Pilih tipe kos: putra, putri, atau campur" };
   if (!Number.isInteger(data.banyakKamar) || data.banyakKamar < 1) return { error: "Banyak kamar minimal 1" };
   return { data };
@@ -155,8 +159,9 @@ router.post("/kos", async (req, res) => {
   if (error) return sendError(res, 400, "DATA_TIDAK_VALID", error);
   const id = await withTx(async (conn) => {
     const [r] = await conn.query(
-      "INSERT INTO kos (id_pemilik, nama_kos, banyak_kamar, alamat, deskripsi, jenis_kos) VALUES (?, ?, ?, ?, ?, ?)",
-      [req.user.id, data.nama, data.banyakKamar, data.alamat, data.deskripsi, data.jenis]
+      `INSERT INTO kos (id_pemilik, nama_kos, banyak_kamar, alamat, deskripsi, jenis_kos, latitude, longitude)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [req.user.id, data.nama, data.banyakKamar, data.alamat, data.deskripsi, data.jenis, data.lat, data.lng]
     );
     await setFasilitas(conn, "kos_fasilitas", "id_kos", r.insertId, data.fasilitas);
     return r.insertId;
@@ -171,8 +176,9 @@ router.put("/kos/:id", async (req, res) => {
   if (error) return sendError(res, 400, "DATA_TIDAK_VALID", error);
   await withTx(async (conn) => {
     await conn.query(
-      "UPDATE kos SET nama_kos = ?, banyak_kamar = ?, alamat = ?, deskripsi = ?, jenis_kos = ? WHERE id_kos = ?",
-      [data.nama, data.banyakKamar, data.alamat, data.deskripsi, data.jenis, req.params.id]
+      `UPDATE kos SET nama_kos = ?, banyak_kamar = ?, alamat = ?, deskripsi = ?, jenis_kos = ?, latitude = ?, longitude = ?
+       WHERE id_kos = ?`,
+      [data.nama, data.banyakKamar, data.alamat, data.deskripsi, data.jenis, data.lat, data.lng, req.params.id]
     );
     await setFasilitas(conn, "kos_fasilitas", "id_kos", req.params.id, data.fasilitas);
     await conn.query("CALL sp_perbarui_terakhir_diperbarui(?)", [req.params.id]);
@@ -182,17 +188,19 @@ router.put("/kos/:id", async (req, res) => {
 
 // POST /api/pemilik/kos/:id/foto  isi request = file gambar mentah (JPG/PNG/WebP, maks 5 MB)
 router.post("/kos/:id/foto", express.raw({ type: "image/*", limit: "5mb" }), async (req, res) => {
-  if (!(await kosMilik(req, req.params.id))) return sendError(res, 404, "TIDAK_DITEMUKAN", "Kos tidak ditemukan");
+  // Pakai id dari database, bukan dari URL: MySQL menerima "5/../.." (dari %2F) sebagai 5, tapi di nama file jadi path traversal
+  const kos = await kosMilik(req, req.params.id);
+  if (!kos) return sendError(res, 404, "TIDAK_DITEMUKAN", "Kos tidak ditemukan");
   const ext = Buffer.isBuffer(req.body) ? jenisGambar(req.body) : null;
   if (!ext) return sendError(res, 400, "FOTO_TIDAK_VALID", "Foto harus berupa gambar JPG, PNG, atau WebP");
-  const [[{ jumlah }]] = await pool.query("SELECT COUNT(*) AS jumlah FROM foto_kos WHERE id_kos = ?", [req.params.id]);
+  const [[{ jumlah }]] = await pool.query("SELECT COUNT(*) AS jumlah FROM foto_kos WHERE id_kos = ?", [kos.id_kos]);
   if (jumlah >= MAKS_FOTO) return sendError(res, 400, "FOTO_PENUH", `Maksimal ${MAKS_FOTO} foto per kos`);
 
-  const nama = `kos${req.params.id}-${randomUUID()}.${ext}`;
+  const nama = `kos${kos.id_kos}-${randomUUID()}.${ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, nama), req.body);
-  const [r] = await pool.query("INSERT INTO foto_kos (id_kos, file_foto) VALUES (?, ?)", [req.params.id, UPLOAD_URL + nama]);
-  await pool.query("CALL sp_perbarui_terakhir_diperbarui(?)", [req.params.id]);
+  const [r] = await pool.query("INSERT INTO foto_kos (id_kos, file_foto) VALUES (?, ?)", [kos.id_kos, UPLOAD_URL + nama]);
+  await pool.query("CALL sp_perbarui_terakhir_diperbarui(?)", [kos.id_kos]);
   res.status(201).json({ id: r.insertId, file: UPLOAD_URL + nama });
 });
 

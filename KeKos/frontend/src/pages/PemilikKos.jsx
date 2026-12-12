@@ -11,6 +11,7 @@ import {
   PhotoPicker,
   StatCard,
 } from "../components/OwnerForm.jsx";
+import { LocationPicker } from "../components/KosMap.jsx";
 import { api } from "../api/client.js";
 import { getCurrentUser } from "../api/auth.js";
 import { useApi } from "../hooks/useApi.js";
@@ -36,7 +37,7 @@ const MAKS_FOTO = 10;
 const MAKS_UKURAN = 5 * 1024 * 1024;
 const JENIS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 
-const EMPTY = { nama: "", jenis: "", banyakKamar: "", alamat: "", deskripsi: "", fasilitas: [] };
+const EMPTY = { nama: "", jenis: "", banyakKamar: "", alamat: "", deskripsi: "", fasilitas: [], lat: null, lng: null };
 
 // Frame Figma "Pemilik – Daftar Kos (redesign)": banner, ringkasan, kartu kos milik pemilik,
 // dan form tambah/edit kos di panel kanan
@@ -270,6 +271,8 @@ function KosForm({ kos, options, notice, onCancel, onSaved }) {
           alamat: kos.address,
           deskripsi: kos.description || "",
           fasilitas: kos.facilities,
+          lat: kos.lat,
+          lng: kos.lng,
         }
       : EMPTY
   );
@@ -312,6 +315,7 @@ function KosForm({ kos, options, notice, onCancel, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (form.lat == null) return setError("Tandai lokasi kos di peta.");
     setSaving(true);
     setError("");
     let id = kos?.id;
@@ -362,6 +366,7 @@ function KosForm({ kos, options, notice, onCancel, onSaved }) {
         <Field label="Jumlah kamar" type="number" min="1" inputMode="numeric" suffix="kamar" value={form.banyakKamar} onChange={set("banyakKamar")} placeholder="Contoh: 12" required />
       </div>
       <Field label="Alamat" icon="pin" value={form.alamat} onChange={set("alamat")} placeholder="Masukkan alamat lengkap kos" required />
+      <LocationPicker label="Lokasi di peta" value={form} onChange={({ lat, lng }) => setForm((f) => ({ ...f, lat, lng }))} />
       <Field
         label="Deskripsi"
         as="textarea"

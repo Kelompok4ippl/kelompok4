@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -35,6 +35,7 @@ function createLeafletMap(el, { interactive }) {
         L.marker([kos.lat, kos.lng], { icon: pinIcon("#000"), title: kos.name }).addTo(layer).bindPopup(popupHtml(kos));
       });
     },
+    map,
     destroy: () => map.remove(),
   };
 }
@@ -126,4 +127,56 @@ export default function KosMap({ kos = [], interactive = false, className = "" }
 
   // key: div peta dibuat ulang saat ganti mesin peta (Google → OpenStreetMap)
   return <div key={engine} ref={el} onClick={onClick} className={`z-0 ${className}`} />;
+}
+
+// Form pemilik: tandai lokasi kos dengan klik peta, atau pakai GPS saat berada di kos.
+// value = { lat, lng } (null kalau belum ditandai), onChange({ lat, lng })
+export function LocationPicker({ label, value, onChange }) {
+  const el = useRef(null);
+  const view = useRef(null);
+  const [gpsError, setGpsError] = useState("");
+  const pick = useEffectEvent((lat, lng) => onChange({ lat, lng }));
+
+  useEffect(() => {
+    const instance = createLeafletMap(el.current, { interactive: true });
+    const marker = L.marker([CAMPUS.lat, CAMPUS.lng], { icon: pinIcon("#000"), title: "Lokasi kos" });
+    instance.map.on("click", (e) => pick(e.latlng.lat, e.latlng.lng));
+    view.current = { map: instance.map, marker };
+    return instance.destroy;
+  }, []);
+
+  useEffect(() => {
+    const { map, marker } = view.current;
+    if (value.lat == null) return void marker.remove();
+    marker.setLatLng([value.lat, value.lng]).addTo(map);
+    if (!map.getBounds().contains(marker.getLatLng())) map.panTo(marker.getLatLng());
+  }, [value.lat, value.lng]);
+
+  const useGps = () => {
+    setGpsError("");
+    if (!navigator.geolocation) return setGpsError("Browser tidak mendukung lokasi.");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => onChange({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => setGpsError("Lokasi tidak bisa diambil. Izinkan akses lokasi atau klik peta."),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-medium text-steel-ink">{label}</span>
+        <button type="button" onClick={useGps} className="text-[13px] font-semibold text-steel hover:underline">
+          Pakai lokasi saya
+        </button>
+      </div>
+      <div ref={el} className="z-0 h-56 overflow-hidden rounded-xl border border-steel-line" />
+      <p className="text-[12px] text-steel-muted" aria-live="polite">
+        {gpsError ||
+          (value.lat == null
+            ? "Klik peta tepat di posisi kos, atau tekan \"Pakai lokasi saya\" saat berada di kos."
+            : `Lokasi ditandai (${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}). Klik peta untuk mengubah.`)}
+      </p>
+    </div>
+  );
 }

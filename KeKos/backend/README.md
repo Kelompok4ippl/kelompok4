@@ -29,7 +29,7 @@ Semua URL di bawah `/api`. Yang bertanda 🔒 perlu header `Authorization: Beare
 | PATCH | `/notifikasi/baca` | 🔒 semua | tandai semua sudah dibaca |
 | GET | `/pemilik/fasilitas` | 🔒 pemilikKos | nama fasilitas (master) |
 | GET | `/pemilik/kos` | 🔒 pemilikKos | kos milik sendiri (semua status) + `rooms` |
-| POST | `/pemilik/kos` | 🔒 pemilikKos | `{ nama, jenis, banyakKamar, alamat, deskripsi?, fasilitas[] }`, status awal `menunggu` |
+| POST | `/pemilik/kos` | 🔒 pemilikKos | `{ nama, jenis, banyakKamar, alamat, lat, lng, deskripsi?, fasilitas[] }`, status awal `menunggu` |
 | PUT | `/pemilik/kos/:id` | 🔒 pemilikKos | sama dengan POST |
 | POST | `/pemilik/kos/:id/foto` | 🔒 pemilikKos | isi request = file gambar mentah (`Content-Type: image/...`), JPG/PNG/WebP maks 5 MB, maks 10 foto per kos. Disimpan di `backend/uploads/`, disajikan di `/api/uploads/...` |
 | DELETE | `/pemilik/kos/:id/foto/:fotoId` | 🔒 pemilikKos | hapus foto (file upload ikut dihapus dari disk) |
